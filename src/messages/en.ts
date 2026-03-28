@@ -39,10 +39,10 @@ export const messages: Record<string, string> = {
   'debugger.created': 'Created launch.json with RMMZ debug configurations.',
   'debugger.restoredPort': 'RMMZ Dev Tools: Restored debug port in package.json (MZ editor had overwritten it).',
   'debugger.updated': 'Updated runtimeExecutable in launch.json.',
-  'debugger.nwExeNotFound': 'nw.exe not found in configured path: {0}. Please select the correct RPG Maker MZ install folder.',
-  'debugger.nwExeNotFoundSelected': 'nw.exe not found in selected folder: {0}. Expected nwjs-win/nw.exe inside the RPG Maker MZ install folder.',
+  'debugger.nwExeNotFound': 'NW.js executable not found in configured path: {0}. Expected {1}. Please select the correct RPG Maker MZ install folder.',
+  'debugger.nwExeNotFoundSelected': 'NW.js executable not found in selected folder: {0}. Expected {1} inside the RPG Maker MZ install folder.',
   'debugger.selectInstallFolder': 'Select',
-  'debugger.selectInstallFolderTitle': 'Select RPG Maker MZ install folder (contains nwjs-win/)',
+  'debugger.selectInstallFolderTitle': 'Select RPG Maker MZ install folder (contains {0})',
 
   // ── debugger/setup.ts (release) ────────────────────────────────────────
   'release.noPackageJson': 'No package.json found in the project.',

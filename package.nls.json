@@ -35,5 +35,5 @@
   "viewsWelcome.gameState": "Game not connected\n\nPlease start testplay on port 9222.\n[Toggle Scene Reload](command:rmmz.toggleSceneReload)\n[Show Console](command:rmmz.showConsole)",
   "submenu.editor": "RMMZ",
   "submenu.explorer": "RMMZ",
-  "config.rmmzInstallPath.description": "Path to RPG Maker MZ installation folder (contains `nwjs-win/nw.exe`). Used for F5 debug launch. Example: `C:\\Program Files\\KADOKAWA\\RPGMZ`"
+  "config.rmmzInstallPath.description": "Path to RPG Maker MZ installation folder (contains `nwjs-win/nw.exe` on Windows or `nwjs-mac/nwjs.app` on macOS). Used for F5 debug launch. Example: `C:\\Program Files\\KADOKAWA\\RPGMZ`"
 }

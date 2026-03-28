@@ -39,10 +39,10 @@ export const messages: Record<string, string> = {
   'debugger.created': 'RMMZデバッグ設定付きのlaunch.jsonを作成しました。',
   'debugger.restoredPort': 'RMMZ Dev Tools: package.jsonのデバッグポートを復元しました（MZエディタによる上書きを検出）。',
   'debugger.updated': 'launch.jsonのruntimeExecutableを更新しました。',
-  'debugger.nwExeNotFound': '設定されたパスにnw.exeが見つかりません: {0}。正しいRPGツクールMZのインストールフォルダを選択してください。',
-  'debugger.nwExeNotFoundSelected': '選択されたフォルダにnw.exeが見つかりません: {0}。RPGツクールMZのインストールフォルダ内にnwjs-win/nw.exeが必要です。',
+  'debugger.nwExeNotFound': '設定されたパスにNW.js実行ファイルが見つかりません: {0}。{1} が必要です。正しいRPGツクールMZのインストールフォルダを選択してください。',
+  'debugger.nwExeNotFoundSelected': '選択されたフォルダにNW.js実行ファイルが見つかりません: {0}。RPGツクールMZのインストールフォルダ内に {1} が必要です。',
   'debugger.selectInstallFolder': '選択',
-  'debugger.selectInstallFolderTitle': 'RPGツクールMZのインストールフォルダを選択（nwjs-win/を含むフォルダ）',
+  'debugger.selectInstallFolderTitle': 'RPGツクールMZのインストールフォルダを選択（{0} を含むフォルダ）',
 
   // ── debugger/setup.ts (release) ────────────────────────────────────────
   'release.noPackageJson': 'プロジェクトにpackage.jsonが見つかりません。',

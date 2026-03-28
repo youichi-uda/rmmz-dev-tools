@@ -386,6 +386,14 @@ interface HTMLFormElement extends HTMLElement {
     reset(): void;
 }
 
+interface HTMLScriptElement extends HTMLElement {
+    src: string;
+    type: string;
+    async: boolean;
+    defer: boolean;
+    text: string;
+}
+
 // ---------------------------------------------------------------------------
 // Canvas 2D Rendering Context
 // ---------------------------------------------------------------------------
@@ -946,6 +954,7 @@ interface Document extends Node {
     readonly hidden: boolean;
     readonly visibilityState: string;
     readonly fullscreenElement: Element | null;
+    readonly currentScript: HTMLScriptElement | null;
 
     createElement(tagName: "canvas"): HTMLCanvasElement;
     createElement(tagName: "img"): HTMLImageElement;

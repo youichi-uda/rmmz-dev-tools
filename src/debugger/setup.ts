@@ -9,21 +9,37 @@ const CHROMIUM_ARGS = '--remote-debugging-port=9222';
 let suppressRestoreUntil = 0;
 
 /**
- * Resolves the nw.exe path from the configured RMMZ install path.
+ * Returns the platform-specific NW.js relative path from the RMMZ install folder.
+ * Exported for testing.
+ */
+export function getNwjsPath(): { relative: string; display: string } {
+  if (process.platform === 'darwin') {
+    return {
+      relative: path.join('nwjs-mac', 'nwjs.app', 'Contents', 'MacOS', 'nwjs'),
+      display: 'nwjs-mac/nwjs.app',
+    };
+  }
+  const winPath = path.join('nwjs-win', 'nw.exe');
+  return { relative: winPath, display: winPath };
+}
+
+/**
+ * Resolves the NW.js executable path from the configured RMMZ install path.
  * If not configured, prompts the user to select the folder.
- * Returns the nw.exe path or undefined if cancelled.
+ * Returns the executable path or undefined if cancelled.
  */
 async function resolveNwExePath(): Promise<string | undefined> {
   const config = vscode.workspace.getConfiguration('rmmz');
   let installPath: string = config.get('rmmzInstallPath', '');
+  const nwjs = getNwjsPath();
 
   if (installPath) {
-    const nwExe = path.join(installPath, 'nwjs-win', 'nw.exe');
+    const nwExe = path.join(installPath, nwjs.relative);
     if (fs.existsSync(nwExe)) {
       return nwExe;
     }
     // Configured path is invalid — fall through to prompt
-    vscode.window.showWarningMessage(t('debugger.nwExeNotFound', installPath));
+    vscode.window.showWarningMessage(t('debugger.nwExeNotFound', installPath, nwjs.display));
   }
 
   // Ask user to select the RMMZ install folder
@@ -32,7 +48,7 @@ async function resolveNwExePath(): Promise<string | undefined> {
     canSelectFiles: false,
     canSelectMany: false,
     openLabel: t('debugger.selectInstallFolder'),
-    title: t('debugger.selectInstallFolderTitle'),
+    title: t('debugger.selectInstallFolderTitle', nwjs.display),
   });
 
   if (!selected || selected.length === 0) {
@@ -40,10 +56,10 @@ async function resolveNwExePath(): Promise<string | undefined> {
   }
 
   const selectedPath = selected[0].fsPath;
-  const nwExe = path.join(selectedPath, 'nwjs-win', 'nw.exe');
+  const nwExe = path.join(selectedPath, nwjs.relative);
 
   if (!fs.existsSync(nwExe)) {
-    vscode.window.showErrorMessage(t('debugger.nwExeNotFoundSelected', selectedPath));
+    vscode.window.showErrorMessage(t('debugger.nwExeNotFoundSelected', selectedPath, nwjs.display));
     return undefined;
   }
 
