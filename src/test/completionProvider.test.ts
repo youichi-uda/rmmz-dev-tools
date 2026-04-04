@@ -108,6 +108,34 @@ describe('RmmzCompletionProvider', () => {
     expect(labels).not.toContain('@command');
   });
 
+  it('provides completions in struct block with locale suffix', () => {
+    const content = `/*~struct~MyStruct:ja
+ * @param field
+ * @`;
+    const items = complete(content, 2, 4);
+    expect(items).toBeDefined();
+    const labels = items!.map(i => i.label);
+    expect(labels).toContain('@param');
+    for (const tag of PARAM_TAGS) {
+      expect(labels).toContain(`@${tag}`);
+    }
+    expect(labels).not.toContain('@plugindesc');
+    expect(labels).not.toContain('@command');
+  });
+
+  it('provides @type value completions inside struct block', () => {
+    const content = `/*~struct~MyStruct:
+ * @param field
+ * @type `;
+    const items = complete(content, 2, 9);
+    expect(items).toBeDefined();
+    const labels = items!.map(i => i.label);
+    for (const tv of TYPE_VALUES) {
+      expect(labels).toContain(tv);
+    }
+    expect(labels).toContain('struct<>');
+  });
+
   it('filters tag completions by prefix', () => {
     const content = `/*:
  * @pl`;

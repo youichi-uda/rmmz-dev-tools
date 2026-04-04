@@ -9,18 +9,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const CHROMIUM_ARGS = '--remote-debugging-port=9222';
 
-// ── Platform-aware NW.js path (replicated from setup.ts) ──
-
-function getNwjsPath(platform: string): { relative: string; display: string } {
-  if (platform === 'darwin') {
-    return {
-      relative: ['nwjs-mac', 'nwjs.app', 'Contents', 'MacOS', 'nwjs'].join('/'),
-      display: 'nwjs-mac/nwjs.app',
-    };
-  }
-  const winPath = ['nwjs-win', 'nw.exe'].join('/');
-  return { relative: winPath, display: winPath };
-}
+// ── Import from setup.ts ──
+import * as path from 'path';
+import { getNwjsPath } from '../debugger/setup';
 
 // ── Replicated from setup.ts ──
 
@@ -103,21 +94,25 @@ describe('Debugger Setup - removeChromiumArgs (prepareRelease)', () => {
 describe('Debugger Setup - getNwjsPath (Issue #19)', () => {
   it('should return Windows path for win32', () => {
     const result = getNwjsPath('win32');
-    expect(result.relative).toContain('nwjs-win');
-    expect(result.relative).toContain('nw.exe');
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).toBe(path.join('nwjs-win', 'nw.exe'));
     expect(result.display).toBe('nwjs-win/nw.exe');
   });
 
-  it('should return macOS path for darwin', () => {
+  it('should return macOS paths for darwin', () => {
     const result = getNwjsPath('darwin');
-    expect(result.relative).toContain('nwjs-mac');
-    expect(result.relative).toContain('nwjs.app');
-    expect(result.relative).toContain('Contents/MacOS/nwjs');
-    expect(result.display).toBe('nwjs-mac/nwjs.app');
+    expect(result.candidates.length).toBeGreaterThanOrEqual(2);
+    expect(result.candidates[0]).toBe(
+      path.join('nwjs-osx-test', 'Game.app', 'Contents', 'MacOS', 'nwjs')
+    );
+    expect(result.candidates[1]).toBe(
+      path.join('nwjs-osx-test', 'Game.app', 'Contents', 'MacOS', 'Game')
+    );
+    expect(result.display).toBe('nwjs-osx-test/Game.app');
   });
 
   it('should default to Windows path for linux', () => {
     const result = getNwjsPath('linux');
-    expect(result.relative).toContain('nwjs-win');
+    expect(result.candidates[0]).toContain('nwjs-win');
   });
 });

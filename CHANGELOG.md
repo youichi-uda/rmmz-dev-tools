@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.8] - 2026-04-04
+
+### Added
+
+- Struct annotation snippets `rmmz-struct` / `rmmz-struct-l10n` (JS and TS) for `/*~struct~TypeName:` blocks
+
+### Fixed
+
+- macOS debugger setup now looks for `nwjs-osx-test/Game.app` (binary `nwjs` or `Game`) inside the RPG Maker MZ folder (#19)
+
+## [1.1.7] - 2026-03-29
+
+### Fixed
+
+- Add `HTMLScriptElement` and `document.currentScript` types to avoid build errors with plugins such as PluginCommonBase (#18)
+- Debugger setup supports macOS NW.js (#19)
+
 ## [1.1.6] - 2026-03-27
 
 ### Fixed

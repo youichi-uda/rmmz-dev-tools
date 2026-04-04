@@ -78,6 +78,44 @@
       "};"
     ]
   },
+  "RMMZ TS: Struct Annotation Block": {
+    "scope": "typescript",
+    "prefix": "rmmz-struct",
+    "description": "Struct annotation block for structured plugin parameters",
+    "body": [
+      "/*~struct~${1:TypeName}:",
+      " *",
+      " * @param ${2:fieldName}",
+      " * @text ${3:Field Label}",
+      " * @type ${4:string}",
+      " * @default ${5:}",
+      " * @desc ${6:Field description}",
+      " *",
+      " * @param ${7:fieldName2}",
+      " * @text ${8:Field Label 2}",
+      " * @type ${9:string}",
+      " * @default ${10:}",
+      " * @desc ${11:Field description}",
+      " *",
+      " */$0"
+    ]
+  },
+  "RMMZ TS: Struct Annotation Block (Localized)": {
+    "scope": "typescript",
+    "prefix": "rmmz-struct-l10n",
+    "description": "Struct annotation block with locale suffix",
+    "body": [
+      "/*~struct~${1:TypeName}:${2:ja}",
+      " *",
+      " * @param ${3:fieldName}",
+      " * @text ${4:Field Label}",
+      " * @type ${5:string}",
+      " * @default ${6:}",
+      " * @desc ${7:Field description}",
+      " *",
+      " */$0"
+    ]
+  },
   "RMMZ TS: IIFE Wrapper": {
     "scope": "typescript",
     "prefix": "rmmz-iife",
