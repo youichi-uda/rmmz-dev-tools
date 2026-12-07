@@ -8,3 +8,5 @@ test-fixture/**
 docs/**
 **/*.map
 images/icon.svg
+vitest.config.ts
+x-post-*.txt
