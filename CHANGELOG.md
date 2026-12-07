@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.9] - Unreleased
+
+### Added
+
+- TypeScript auto-build can now use esbuild: new setting `rmmz.typescript.builder` (`tsc` default, `esbuild`). esbuild only strips types, so rebuilds are much faster; output follows the same `tsconfig.json` layout as tsc (`rootDir` → `outDir`, `.js.map`, `"use strict"`), and the `/*:` / `/*~struct~` plugin annotation blocks are kept. Uses the project's own `node_modules/esbuild` when installed, otherwise the bundled `esbuild-wasm` (no network access) (#21 — thanks @cursed-steven)
+- New command **RMMZ: Type Check TypeScript (tsc)** runs a one-off `tsc --noEmit` and shows type errors in the Problems panel (#21)
+- The TypeScript build status bar item now shows the active builder (#21)
+
 ## [1.1.8] - 2026-04-04
 
 ### Added

@@ -53,7 +53,7 @@ Activate with a Gumroad license key. No subscription. Works offline.
 | Feature | Description |
 |---------|-------------|
 | **TypeScript Setup** | One-click setup: generates `tsconfig.json`, `ts/plugins/`, and copies RMMZ type definitions (~72 classes, 250+ interfaces) for full IntelliSense on `$gameParty`, `Window_Base`, `Scene_Map`, etc. |
-| **TypeScript Auto-Build** | File watcher compiles `ts/plugins/*.ts` → `js/plugins/*.js` on save. Status bar shows build state. Errors appear in Problems panel. Cleans up `.js`/`.js.map` when `.ts` files are deleted. |
+| **TypeScript Auto-Build** | File watcher compiles `ts/plugins/*.ts` → `js/plugins/*.js` on save. Status bar shows build state. Errors appear in Problems panel. Cleans up `.js`/`.js.map` when `.ts` files are deleted. Choose the builder with `rmmz.typescript.builder`: `tsc` (default, full type check) or `esbuild` (much faster, no type check — run **RMMZ: Type Check TypeScript (tsc)** e.g. before committing). esbuild keeps the `/*:` / `/*~struct~` plugin annotation blocks; other comments are dropped. |
 | **TypeScript Templates & Snippets** | Plugin template wizard supports TypeScript output. 5 TS-specific snippets (`rmmz-alias` with `this:` type, `rmmz-command`, `rmmz-plugin`, etc.). Debugger setup includes source map support for `.ts` breakpoints. |
 
 ### Testplay & Debugging

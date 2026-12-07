@@ -2,6 +2,7 @@ src/**
 .gitignore
 tsconfig.json
 node_modules/**
+!node_modules/esbuild-wasm/**
 .vscode/**
 test-fixture/**
 docs/**

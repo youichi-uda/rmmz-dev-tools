@@ -35,5 +35,9 @@
   "viewsWelcome.gameState": "ゲーム未接続\n\nテストプレイを port 9222 で起動してください。\n[シーンリロード切替](command:rmmz.toggleSceneReload)\n[コンソール表示](command:rmmz.showConsole)",
   "submenu.editor": "RMMZ",
   "submenu.explorer": "RMMZ",
-  "config.rmmzInstallPath.description": "RPGツクールMZのインストールフォルダのパス（Windowsでは `nwjs-win/nw.exe`、macOSでは `nwjs-mac/nwjs.app` を含むフォルダ）。F5デバッグ起動に使用します。例: `D:\\Program Files\\KADOKAWA\\RPGMZ`"
+  "config.rmmzInstallPath.description": "RPGツクールMZのインストールフォルダのパス（Windowsでは `nwjs-win/nw.exe`、macOSでは `nwjs-mac/nwjs.app` を含むフォルダ）。F5デバッグ起動に使用します。例: `D:\\Program Files\\KADOKAWA\\RPGMZ`",
+  "command.typeCheckTypeScript": "RMMZ: TypeScript 型チェック (tsc)",
+  "config.typescript.builder.description": "TypeScript 自動ビルドで使うビルダー。`tsc` は毎回型チェック付きでコンパイルします。`esbuild` は型を取り除くだけなので非常に高速です。型チェックしたいとき（コミット前など）は **RMMZ: TypeScript 型チェック (tsc)** を実行してください。出力先（`rootDir` → `outDir`、`.js.map`）は `tsconfig.json` に従います。プロジェクトの `node_modules/esbuild` があればそれを、なければ拡張機能に同梱の esbuild (WebAssembly 版) を使います。",
+  "config.typescript.builder.tsc": "tsc — 毎回フル型チェック（既定）",
+  "config.typescript.builder.esbuild": "esbuild — 型チェックなしの高速変換"
 }

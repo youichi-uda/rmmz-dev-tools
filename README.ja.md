@@ -53,7 +53,7 @@ Gumroadライセンスキーで有効化。サブスクリプション不要。�
 | 機能 | 説明 |
 |------|------|
 | **TypeScript セットアップ** | ワンクリックで `tsconfig.json`、`ts/plugins/`、RMMZ型定義（72+クラス、250+インターフェース）をセットアップ。`$gameParty`, `Window_Base`, `Scene_Map` 等の完全なIntelliSenseが有効に。 |
-| **TypeScript 自動ビルド** | ファイル監視で `ts/plugins/*.ts` → `js/plugins/*.js` を保存時に自動コンパイル。ステータスバーにビルド状態を表示。エラーはProblemsパネルに表示。`.ts` 削除時に対応する `.js`/`.js.map` も自動削除。 |
+| **TypeScript 自動ビルド** | ファイル監視で `ts/plugins/*.ts` → `js/plugins/*.js` を保存時に自動コンパイル。ステータスバーにビルド状態を表示。エラーはProblemsパネルに表示。`.ts` 削除時に対応する `.js`/`.js.map` も自動削除。設定 `rmmz.typescript.builder` でビルダーを選択可能: `tsc`（既定・型チェックあり）または `esbuild`（型チェックなしで高速。コミット前などに **RMMZ: TypeScript 型チェック (tsc)** を実行）。esbuild でも `/*:` / `/*~struct~` のプラグイン注釈ブロックは保持されます（その他のコメントは出力されません）。 |
 | **TypeScript テンプレート＆スニペット** | プラグインテンプレートウィザードがTypeScript出力に対応。TS専用スニペット5種（`this:` 型付き `rmmz-alias`、`rmmz-command`、`rmmz-plugin` 等）。デバッガーはソースマップ対応で `.ts` にブレークポイント設定可能。 |
 
 ### テストプレイ＆デバッグ

@@ -4,9 +4,17 @@ import * as fs from 'fs';
 import { spawn } from 'child_process';
 import { requirePro, isProLicensed } from '../license/gumroad';
 import { t } from '../i18n';
+import {
+  TsBuilder,
+  normalizeBuilder,
+  loadEsbuild,
+  buildWithEsbuild,
+  BuildProblem,
+} from './esbuildBuilder';
 
 const BUILD_DEBOUNCE_MS = 500;
 const STATE_KEY = 'rmmz.tsBuildEnabled';
+const CONFIG_SECTION = 'rmmz.typescript';
 
 let enabled = false;
 let extensionContext: vscode.ExtensionContext | null = null;
@@ -15,37 +23,51 @@ let fileWatchers: vscode.FileSystemWatcher[] = [];
 let statusBarItem: vscode.StatusBarItem | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 let diagnosticCollection: vscode.DiagnosticCollection | null = null;
+let typeCheckCollection: vscode.DiagnosticCollection | null = null;
+let lastState: BuildState = 'off';
+let buildRunning = false;
+let buildQueued = false;
 
 type BuildState = 'off' | 'watching' | 'building' | 'ok' | 'error';
 
+/** Builder selected in settings (`rmmz.typescript.builder`). */
+export function getBuilder(): TsBuilder {
+  return normalizeBuilder(vscode.workspace.getConfiguration(CONFIG_SECTION).get('builder'));
+}
+
 function updateStatusBar(state: BuildState): void {
   if (!statusBarItem) return;
+  lastState = state;
+  const builder = getBuilder();
   switch (state) {
     case 'off':
-      statusBarItem.text = t('typescript.buildOff');
+      statusBarItem.text = t('typescript.buildOff', builder);
       statusBarItem.tooltip = t('typescript.buildOffTooltip');
       statusBarItem.backgroundColor = undefined;
       break;
     case 'watching':
-      statusBarItem.text = t('typescript.buildWatching');
+      statusBarItem.text = t('typescript.buildWatching', builder);
       statusBarItem.tooltip = t('typescript.buildWatchingTooltip');
       statusBarItem.backgroundColor = undefined;
       break;
     case 'building':
-      statusBarItem.text = t('typescript.buildBuilding');
+      statusBarItem.text = t('typescript.buildBuilding', builder);
       statusBarItem.tooltip = t('typescript.buildBuildingTooltip');
       statusBarItem.backgroundColor = undefined;
       break;
     case 'ok':
-      statusBarItem.text = t('typescript.buildOk');
+      statusBarItem.text = t('typescript.buildOk', builder);
       statusBarItem.tooltip = t('typescript.buildOkTooltip');
       statusBarItem.backgroundColor = undefined;
       break;
     case 'error':
-      statusBarItem.text = t('typescript.buildError');
+      statusBarItem.text = t('typescript.buildError', builder);
       statusBarItem.tooltip = t('typescript.buildErrorTooltip');
       statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
       break;
+  }
+  if (builder === 'esbuild') {
+    statusBarItem.tooltip = `${statusBarItem.tooltip}\n${t('typescript.esbuildNoTypeCheckTooltip')}`;
   }
   statusBarItem.show();
 }
@@ -103,55 +125,159 @@ function parseTscOutput(output: string, root: string): Map<string, vscode.Diagno
   return diagnostics;
 }
 
-function runBuild(): void {
-  const folders = vscode.workspace.workspaceFolders;
-  if (!folders) return;
+interface TscRunResult {
+  code: number | null;
+  output: string;
+  spawnError?: Error;
+}
 
-  const root = folders[0].uri.fsPath;
-  const tsconfigPath = path.join(root, 'tsconfig.json');
-  if (!fs.existsSync(tsconfigPath)) return;
-
-  const tsc = findTsc(root);
-  if (!tsc) return;
-
-  updateStatusBar('building');
-
-  const allArgs = [...tsc.args, '--project', tsconfigPath];
-  const proc = spawn(tsc.cmd, allArgs, {
-    cwd: root,
-    shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
-  let stdout = '';
-  let stderr = '';
-
-  proc.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
-  proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
-
-  proc.on('close', (code) => {
-    if (!diagnosticCollection) return;
-    diagnosticCollection.clear();
-
-    const output = stdout + stderr;
-
-    if (code === 0) {
-      updateStatusBar('ok');
-    } else {
-      updateStatusBar('error');
-      const parsed = parseTscOutput(output, root);
-      for (const [uriStr, diags] of parsed) {
-        diagnosticCollection.set(vscode.Uri.parse(uriStr), diags);
-      }
+/** Runs tsc against the project's tsconfig.json with optional extra args. */
+function runTsc(root: string, tsconfigPath: string, extraArgs: string[]): Promise<TscRunResult> {
+  return new Promise((resolve) => {
+    const tsc = findTsc(root);
+    if (!tsc) {
+      resolve({ code: null, output: '', spawnError: new Error('ENOENT') });
+      return;
     }
-  });
+    const allArgs = [...tsc.args, '--project', tsconfigPath, ...extraArgs];
+    const proc = spawn(tsc.cmd, allArgs, {
+      cwd: root,
+      shell: process.platform === 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
 
-  proc.on('error', (err) => {
+    let stdout = '';
+    let stderr = '';
+    proc.stdout.on('data', (data: Buffer) => { stdout += data.toString(); });
+    proc.stderr.on('data', (data: Buffer) => { stderr += data.toString(); });
+    proc.on('close', (code) => resolve({ code, output: stdout + stderr }));
+    proc.on('error', (err) => resolve({ code: null, output: stdout + stderr, spawnError: err }));
+  });
+}
+
+function applyTscDiagnostics(collection: vscode.DiagnosticCollection, output: string, root: string): number {
+  let count = 0;
+  const parsed = parseTscOutput(output, root);
+  for (const [uriStr, diags] of parsed) {
+    collection.set(vscode.Uri.parse(uriStr), diags);
+    count += diags.filter((d) => d.severity === vscode.DiagnosticSeverity.Error).length;
+  }
+  return count;
+}
+
+async function runTscBuild(root: string, tsconfigPath: string): Promise<void> {
+  const r = await runTsc(root, tsconfigPath, []);
+  if (!diagnosticCollection) return;
+  diagnosticCollection.clear();
+  if (r.spawnError) {
     updateStatusBar('error');
-    if (err.message.includes('ENOENT')) {
+    if (r.spawnError.message.includes('ENOENT')) {
       vscode.window.showErrorMessage(t('typescript.tscNotFound'));
     }
+    return;
+  }
+  if (r.code === 0) {
+    updateStatusBar('ok');
+  } else {
+    updateStatusBar('error');
+    applyTscDiagnostics(diagnosticCollection, r.output, root);
+  }
+}
+
+function problemsToDiagnostics(problems: BuildProblem[]): Map<string, vscode.Diagnostic[]> {
+  const map = new Map<string, vscode.Diagnostic[]>();
+  for (const p of problems) {
+    const line = Math.max(0, p.line - 1);
+    const diag = new vscode.Diagnostic(
+      new vscode.Range(line, p.column, line, p.column + p.length),
+      p.text,
+      p.severity === 'error' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning
+    );
+    diag.source = 'esbuild';
+    const key = vscode.Uri.file(p.file).toString();
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(diag);
+  }
+  return map;
+}
+
+async function runEsbuildBuild(root: string, tsconfigPath: string): Promise<void> {
+  let result;
+  try {
+    const { api } = loadEsbuild(root);
+    result = await buildWithEsbuild(root, tsconfigPath, api);
+  } catch (e) {
+    if (diagnosticCollection) diagnosticCollection.clear();
+    updateStatusBar('error');
+    vscode.window.showErrorMessage(t('typescript.esbuildFailed', (e as Error).message ?? String(e)));
+    return;
+  }
+  if (!diagnosticCollection) return;
+  diagnosticCollection.clear();
+  for (const [uriStr, diags] of problemsToDiagnostics(result.problems)) {
+    diagnosticCollection.set(vscode.Uri.parse(uriStr), diags);
+  }
+  updateStatusBar(result.problems.some((p) => p.severity === 'error') ? 'error' : 'ok');
+}
+
+function getProject(): { root: string; tsconfigPath: string } | null {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders) return null;
+  const root = folders[0].uri.fsPath;
+  const tsconfigPath = path.join(root, 'tsconfig.json');
+  if (!fs.existsSync(tsconfigPath)) return null;
+  return { root, tsconfigPath };
+}
+
+function runBuild(): void {
+  if (buildRunning) {
+    // Coalesce saves that arrive while a build is running into one rebuild.
+    buildQueued = true;
+    return;
+  }
+  const project = getProject();
+  if (!project) return;
+
+  updateStatusBar('building');
+  buildRunning = true;
+  const builder = getBuilder();
+  const p = builder === 'esbuild'
+    ? runEsbuildBuild(project.root, project.tsconfigPath)
+    : runTscBuild(project.root, project.tsconfigPath);
+  p.finally(() => {
+    buildRunning = false;
+    if (buildQueued && enabled) {
+      buildQueued = false;
+      runBuild();
+    }
   });
+}
+
+/** One-off type check with `tsc --noEmit` (useful while esbuild is the builder). */
+async function runTypeCheck(): Promise<void> {
+  const project = getProject();
+  if (!project) {
+    vscode.window.showWarningMessage(t('typescript.noTsconfig'));
+    return;
+  }
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Window, title: t('typescript.typeCheckRunning') },
+    async () => {
+      const r = await runTsc(project.root, project.tsconfigPath, ['--noEmit']);
+      if (!typeCheckCollection) return;
+      typeCheckCollection.clear();
+      if (r.spawnError) {
+        vscode.window.showErrorMessage(t('typescript.tscNotFound'));
+        return;
+      }
+      if (r.code === 0) {
+        vscode.window.showInformationMessage(t('typescript.typeCheckOk'));
+      } else {
+        const errors = applyTscDiagnostics(typeCheckCollection, r.output, project.root);
+        vscode.window.showWarningMessage(t('typescript.typeCheckFailed', errors));
+      }
+    }
+  );
 }
 
 function startWatching(): void {
@@ -213,6 +339,8 @@ export function activate(context: vscode.ExtensionContext): void {
   extensionContext = context;
   diagnosticCollection = vscode.languages.createDiagnosticCollection('rmmz-tsc');
   context.subscriptions.push(diagnosticCollection);
+  typeCheckCollection = vscode.languages.createDiagnosticCollection('rmmz-typecheck');
+  context.subscriptions.push(typeCheckCollection);
 
   // Status bar item
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 49);
@@ -238,6 +366,23 @@ export function activate(context: vscode.ExtensionContext): void {
         updateStatusBar('off');
         vscode.window.showInformationMessage(t('typescript.buildDisabled'));
       }
+    })
+  );
+
+  // One-off type check (tsc --noEmit)
+  context.subscriptions.push(
+    vscode.commands.registerCommand('rmmz.typeCheckTypeScript', async () => {
+      if (!requirePro('TypeScript Type Check')) return;
+      await runTypeCheck();
+    })
+  );
+
+  // Builder setting changes: refresh status bar and rebuild with the new builder
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration(`${CONFIG_SECTION}.builder`)) return;
+      updateStatusBar(lastState);
+      if (enabled) runBuild();
     })
   );
 
