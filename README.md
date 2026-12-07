@@ -7,7 +7,7 @@ The first comprehensive VS Code extension built specifically for RPG Maker MZ pl
 > Stop writing MZ plugins like it's 2010. Get syntax highlighting, validation, IntelliSense, and a full debugging workflow — all purpose-built for MZ's plugin annotation system.
 
 [![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/abyo-software.rmmz-dev-tools)](https://marketplace.visualstudio.com/items?itemName=abyo-software.rmmz-dev-tools)
-[![Discord](https://img.shields.io/discord/1234567890?label=Discord)](https://discord.gg/CDFmWGkfDC)
+[![Discord](https://img.shields.io/discord/1234567890?label=Discord)](https://discord.gg/YtzTJgQgJD)
 
 ## Why RMMZ Dev Tools?
 
@@ -120,7 +120,7 @@ Purchase a one-time license on [Gumroad](https://y1uda.gumroad.com/l/rmmz?wanted
 
 ## Support
 
-- [Discord](https://discord.gg/CDFmWGkfDC)
+- [Discord](https://discord.gg/YtzTJgQgJD)
 - [GitHub Issues](https://github.com/youichi-uda/rmmz-dev-tools/issues)
 
 ## License

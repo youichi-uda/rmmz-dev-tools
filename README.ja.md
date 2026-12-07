@@ -7,7 +7,7 @@ RPGツクールMZプラグイン開発者のための、初の本格的なVS Cod
 > 2010年代のJavaScript開発のような環境でMZプラグインを書くのはもう終わり。シンタックスハイライト、バリデーション、IntelliSense、デバッグ環境 — すべてMZのプラグインアノテーションシステムに特化して設計されています。
 
 [![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/abyo-software.rmmz-dev-tools)](https://marketplace.visualstudio.com/items?itemName=abyo-software.rmmz-dev-tools)
-[![Discord](https://img.shields.io/discord/1234567890?label=Discord)](https://discord.gg/CDFmWGkfDC)
+[![Discord](https://img.shields.io/discord/1234567890?label=Discord)](https://discord.gg/YtzTJgQgJD)
 
 ## なぜ RMMZ Dev Tools？
 
@@ -120,7 +120,7 @@ Gumroadライセンスキーで有効化。サブスクリプション不要。�
 
 ## サポート
 
-- [Discord](https://discord.gg/CDFmWGkfDC)
+- [Discord](https://discord.gg/YtzTJgQgJD)
 - [GitHub Issues](https://github.com/youichi-uda/rmmz-dev-tools/issues)
 
 ## ライセンス
