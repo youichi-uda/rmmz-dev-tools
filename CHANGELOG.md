@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.10] - Unreleased
+
+### Fixed
+
+- **Note Tag Editor removed text from notes when saving.** Plain text, tags with spaces in the name (`<Passive State: 5>`) and tags in Japanese disappeared, also when nothing was changed. A save now changes only the tags you edited; everything else in the note and in the data file stays as it was
+- Note Tag Editor: unchecking a tag now removes it, and typed values are no longer lost when a tag is added or removed
+- Note Tag Editor: a note that RPG Maker MZ changed after it was loaded is no longer overwritten
+- **Setup Debugger replaced a `launch.json` that has comments** (the file VS Code creates has them). Your own configurations and comments are now kept
+- Format Annotation keeps the indentation in `@help`, and no longer doubles a block written on one line
+- Deleting a `.ts` plugin now moves its built `.js` to the trash instead of deleting it for good
+
 ## [1.1.9] - 2026-12-08
 
 ### Added

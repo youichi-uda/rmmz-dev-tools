@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { t } from '../i18n';
+import { addJsoncItems, parseJsonc, setJsonc } from '../util/jsonc';
 
 const CHROMIUM_ARGS = '--remote-debugging-port=9222';
 
@@ -104,23 +105,25 @@ export async function setupDebugger(workspaceFolder: vscode.WorkspaceFolder): Pr
     return;
   }
 
-  // Check if launch.json already has an nwjs config — update runtimeExecutable if so
+  // Read an existing launch.json. It may have comments; when it cannot be read, leave it alone.
+  let launchText = '';
+  let existing: { configurations?: { type?: string; request?: string; name?: string }[] } = {};
   if (fs.existsSync(launchPath)) {
+    launchText = fs.readFileSync(launchPath, 'utf-8');
     try {
-      const existing = JSON.parse(fs.readFileSync(launchPath, 'utf-8'));
-      const nwjsLaunch = existing.configurations?.find(
-        (c: { type?: string; request?: string; name?: string }) =>
-          (c.type === 'chrome' || c.type === 'nwjs') && c.request === 'launch' && c.name?.includes('RMMZ')
-      );
-      if (nwjsLaunch) {
-        nwjsLaunch.runtimeExecutable = nwExePath;
-        fs.writeFileSync(launchPath, JSON.stringify(existing, null, 2), 'utf-8');
-        vscode.window.showInformationMessage(t('debugger.updated'));
-        ensureChromiumArgs(root);
-        return;
-      }
-    } catch {
-      // Invalid JSON, will overwrite
+      if (launchText.trim() !== '') existing = parseJsonc(launchText) as typeof existing;
+    } catch (e) {
+      vscode.window.showErrorMessage(t('debugger.unreadable', e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    const at = (Array.isArray(existing.configurations) ? existing.configurations : []).findIndex(
+      c => (c.type === 'chrome' || c.type === 'nwjs') && c.request === 'launch' && c.name?.includes('RMMZ')
+    );
+    if (at >= 0) {
+      fs.writeFileSync(launchPath, setJsonc(launchText, ['configurations', at, 'runtimeExecutable'], nwExePath), 'utf-8');
+      vscode.window.showInformationMessage(t('debugger.updated'));
+      ensureChromiumArgs(root);
+      return;
     }
   }
 
@@ -155,20 +158,17 @@ export async function setupDebugger(workspaceFolder: vscode.WorkspaceFolder): Pr
     ],
   };
 
-  // Merge with existing launch.json if present
-  if (fs.existsSync(launchPath)) {
+  // Add to an existing launch.json, and keep everything that is in it
+  if (launchText.trim() !== '') {
     try {
-      const existing = JSON.parse(fs.readFileSync(launchPath, 'utf-8'));
-      if (Array.isArray(existing.configurations)) {
-        existing.configurations.push(...launchConfig.configurations);
-        fs.writeFileSync(launchPath, JSON.stringify(existing, null, 2), 'utf-8');
-        vscode.window.showInformationMessage(t('debugger.addedToExisting'));
-        ensureChromiumArgs(root);
-        return;
-      }
-    } catch {
-      // Fall through to overwrite
+      fs.writeFileSync(launchPath, addJsoncItems(launchText, 'configurations', launchConfig.configurations), 'utf-8');
+    } catch (e) {
+      vscode.window.showErrorMessage(t('debugger.unreadable', e instanceof Error ? e.message : String(e)));
+      return;
     }
+    vscode.window.showInformationMessage(t('debugger.addedToExisting'));
+    ensureChromiumArgs(root);
+    return;
   }
 
   fs.writeFileSync(launchPath, JSON.stringify(launchConfig, null, 2), 'utf-8');
@@ -258,7 +258,7 @@ export function watchPackageJson(
   if (!fs.existsSync(launchPath)) return;
 
   try {
-    const launch = JSON.parse(fs.readFileSync(launchPath, 'utf-8'));
+    const launch = parseJsonc(fs.readFileSync(launchPath, 'utf-8')) as { configurations?: { type?: string; name?: string }[] };
     const hasNwjs = launch.configurations?.some(
       (c: { type?: string; name?: string }) =>
         (c.type === 'chrome' || c.type === 'nwjs') && c.name?.includes('RMMZ')

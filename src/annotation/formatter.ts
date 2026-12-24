@@ -80,7 +80,8 @@ function parseAnnotationLines(lines: string[]): AnnotationLine[] {
     } else {
       result.push({
         tag: null,
-        value: trimmed,
+        // Only the ` * ` in front goes: the spaces after it are layout, in @help above all.
+        value: line.replace(/^\s*\* ?/, '').trimEnd(),
         raw: line,
       });
     }
@@ -200,15 +201,24 @@ export function activate(context: vscode.ExtensionContext): void {
       }
 
       const { start, end } = block;
+      // Nothing to sort in a block on one line
+      if (start === end) return;
 
       // Extract the opening and closing lines
       const openingLine = document.lineAt(start).text;
-      const closingLine = document.lineAt(end).text;
+      let closingLine = document.lineAt(end).text;
 
       // Extract content lines (between opening and closing)
       const contentLines: string[] = [];
       for (let i = start + 1; i < end; i++) {
         contentLines.push(document.lineAt(i).text);
+      }
+
+      // Text in front of the `*/` belongs to the last tag, not to whatever ends up last
+      const beforeCloser = closingLine.slice(0, closingLine.indexOf('*/'));
+      if (beforeCloser.trim() !== '') {
+        contentLines.push(beforeCloser);
+        closingLine = ` ${closingLine.slice(beforeCloser.length)}`;
       }
 
       // Parse, group, sort, and format

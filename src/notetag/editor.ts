@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { requirePro } from '../license/gumroad';
+import { parseJsonc, setJsonc } from '../util/jsonc';
+import { addTag, changeTags, findTags, NoteTag, TagChange, TagKind } from './note';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -19,61 +21,6 @@ const DATA_TYPES: Record<string, string> = {
   States: 'States.json',
   Tilesets: 'Tilesets.json',
 };
-
-interface ParsedTag {
-  kind: 'simple' | 'keyvalue' | 'block';
-  name: string;
-  value: string;
-}
-
-// ---------------------------------------------------------------------------
-// Note tag parsing
-// ---------------------------------------------------------------------------
-
-function parseNoteTags(note: string): ParsedTag[] {
-  const tags: ParsedTag[] = [];
-  const blockTagNames = new Set<string>();
-
-  // Block tags first (multi-line)
-  const blockPattern = /<(\w+)>\s*\n([\s\S]*?)\n\s*<\/\1>/g;
-  let match: RegExpExecArray | null;
-  while ((match = blockPattern.exec(note)) !== null) {
-    blockTagNames.add(match[1]);
-    tags.push({ kind: 'block', name: match[1], value: match[2].trim() });
-  }
-
-  // Simple and key-value tags (single-line)
-  const simplePattern = /<(\w+)(?::([^>]*))?>/g;
-  while ((match = simplePattern.exec(note)) !== null) {
-    if (blockTagNames.has(match[1])) continue;
-    if (match[1].startsWith('/')) continue; // closing tags
-    if (match[2] !== undefined) {
-      tags.push({ kind: 'keyvalue', name: match[1], value: match[2] });
-    } else {
-      tags.push({ kind: 'simple', name: match[1], value: '' });
-    }
-  }
-
-  return tags;
-}
-
-function serializeNoteTags(tags: ParsedTag[]): string {
-  const parts: string[] = [];
-  for (const tag of tags) {
-    switch (tag.kind) {
-      case 'simple':
-        parts.push(`<${tag.name}>`);
-        break;
-      case 'keyvalue':
-        parts.push(`<${tag.name}:${tag.value}>`);
-        break;
-      case 'block':
-        parts.push(`<${tag.name}>\n${tag.value}\n</${tag.name}>`);
-        break;
-    }
-  }
-  return parts.join('\n');
-}
 
 // ---------------------------------------------------------------------------
 // Data file I/O
@@ -106,17 +53,15 @@ function loadDataFile(dataDir: string, dataType: string): unknown[] | undefined 
   }
 }
 
-function saveDataFile(dataDir: string, dataType: string, data: unknown[]): boolean {
-  const filename = DATA_TYPES[dataType];
-  if (!filename) return false;
-  const filePath = path.join(dataDir, filename);
-
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
-    return true;
-  } catch {
-    return false;
-  }
+/** The note of an entry in the file as it is now, and where it stands in the list. */
+function readNote(dataDir: string, dataType: string, id: number): { file: string; text: string; index: number; note: string } | undefined {
+  const file = path.join(dataDir, DATA_TYPES[dataType]);
+  const text = fs.readFileSync(file, 'utf-8');
+  const data = JSON.parse(text.replace(/^\ufeff/, '')) as ({ id?: number; note?: unknown } | null)[];
+  const index = data.findIndex(e => e && typeof e === 'object' && e.id === id);
+  if (index < 0) return undefined;
+  const note = data[index]!.note;
+  return { file, text, index, note: typeof note === 'string' ? note : '' };
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +81,7 @@ function renderWebviewHtml(
   entries: { id: number; name: string }[],
   selectedType: string,
   selectedId: number,
-  tags: ParsedTag[],
+  tags: NoteTag[],
   nonce: string
 ): string {
   const typeOptions = dataTypes.map(t =>
@@ -168,7 +113,7 @@ function renderWebviewHtml(
         return `<div class="tag-row tag-block">
           <span class="tag-name">&lt;${escapeHtml(tag.name)}&gt;</span>
           <button class="remove-btn" data-idx="${idx}" title="Remove">&times;</button>
-          <textarea class="tag-textarea" data-idx="${idx}" data-kind="block" rows="4">${escapeHtml(tag.value)}</textarea>
+          <textarea class="tag-textarea" data-idx="${idx}" data-kind="block" rows="4">\n${escapeHtml(tag.value)}</textarea>
           <span class="tag-name">&lt;/${escapeHtml(tag.name)}&gt;</span>
         </div>`;
       default:
@@ -378,7 +323,7 @@ function renderWebviewHtml(
       const name = document.getElementById('newTagName').value.trim();
       if (!name) return;
       const kind = document.getElementById('newTagKind').value;
-      vscode.postMessage({ type: 'addTag', kind, name });
+      vscode.postMessage({ type: 'addTag', kind, name, tags: collectTags() });
       document.getElementById('newTagName').value = '';
     });
 
@@ -391,7 +336,7 @@ function renderWebviewHtml(
     document.getElementById('tagsContainer').addEventListener('click', (e) => {
       if (e.target.classList.contains('remove-btn')) {
         const idx = parseInt(e.target.dataset.idx, 10);
-        vscode.postMessage({ type: 'removeTag', idx });
+        vscode.postMessage({ type: 'removeTag', idx, tags: collectTags() });
       }
     });
 
@@ -399,38 +344,11 @@ function renderWebviewHtml(
       const tags = [];
       const container = document.getElementById('tagsContainer');
 
-      // Checkboxes (simple tags)
       container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-        if (cb.checked) {
-          // Find the tag name from the label text
-          const label = cb.closest('.tag-label');
-          const text = label ? label.textContent.trim() : '';
-          const nameMatch = text.match(/<(\\w+)>/);
-          tags.push({
-            kind: 'simple',
-            name: cb.dataset.idx,
-            value: '',
-            checked: true
-          });
-        }
+        tags.push({ idx: parseInt(cb.dataset.idx, 10), removed: !cb.checked });
       });
-
-      // Text inputs (key-value tags)
-      container.querySelectorAll('input[type="text"][data-kind="keyvalue"]').forEach(input => {
-        tags.push({
-          kind: 'keyvalue',
-          idx: parseInt(input.dataset.idx, 10),
-          value: input.value
-        });
-      });
-
-      // Textareas (block tags)
-      container.querySelectorAll('textarea[data-kind="block"]').forEach(ta => {
-        tags.push({
-          kind: 'block',
-          idx: parseInt(ta.dataset.idx, 10),
-          value: ta.value
-        });
+      container.querySelectorAll('.tag-input, .tag-textarea').forEach(input => {
+        tags.push({ idx: parseInt(input.dataset.idx, 10), value: input.value });
       });
 
       return tags;
@@ -447,7 +365,9 @@ function renderWebviewHtml(
 let currentPanel: vscode.WebviewPanel | undefined;
 let currentDataType = 'Actors';
 let currentEntryId = 1;
-let currentTags: ParsedTag[] = [];
+/** The note as it was read from the file, and as it is in the editor. */
+let loadedNote = '';
+let currentNote = '';
 let currentDataDir: string | undefined;
 
 function getNonce(): string {
@@ -482,87 +402,62 @@ function updatePanel(): void {
   const nonce = getNonce();
 
   currentPanel.webview.html = renderWebviewHtml(
-    dataTypes, entries, currentDataType, currentEntryId, currentTags, nonce
+    dataTypes, entries, currentDataType, currentEntryId, findTags(currentNote), nonce
   );
 }
 
 function loadEntry(): void {
   if (!currentDataDir) return;
-
-  const data = loadDataFile(currentDataDir, currentDataType);
-  if (!data) {
-    currentTags = [];
-    updatePanel();
-    return;
+  try {
+    loadedNote = readNote(currentDataDir, currentDataType, currentEntryId)?.note ?? '';
+  } catch {
+    loadedNote = '';
   }
-
-  const entry = data.find((e: unknown) => {
-    if (!e || typeof e !== 'object') return false;
-    return (e as Record<string, unknown>).id === currentEntryId;
-  }) as Record<string, unknown> | undefined;
-
-  if (entry && typeof entry.note === 'string') {
-    currentTags = parseNoteTags(entry.note);
-  } else {
-    currentTags = [];
-  }
-
+  currentNote = loadedNote;
   updatePanel();
 }
 
-function saveEntry(updatedValues: unknown[]): void {
+function saveEntry(): void {
   if (!currentDataDir) return;
+  const name = `${currentDataType} #${currentEntryId}`;
 
-  const data = loadDataFile(currentDataDir, currentDataType);
-  if (!data) {
-    vscode.window.showErrorMessage('Could not load data file for saving.');
-    return;
-  }
-
-  // Apply updated values from the webview to currentTags
-  if (Array.isArray(updatedValues)) {
-    for (const update of updatedValues) {
-      const u = update as Record<string, unknown>;
-      const idx = typeof u.idx === 'number' ? u.idx : -1;
-      if (idx >= 0 && idx < currentTags.length) {
-        if (typeof u.value === 'string') {
-          currentTags[idx].value = u.value;
-        }
-      }
+  try {
+    const now = readNote(currentDataDir, currentDataType, currentEntryId);
+    if (!now) {
+      vscode.window.showErrorMessage(`${name} is not in the data file any more. Nothing was saved.`);
+      return;
     }
-  }
-
-  // Remove unchecked simple tags
-  const checkedSimple = new Set<number>();
-  if (Array.isArray(updatedValues)) {
-    for (const update of updatedValues) {
-      const u = update as Record<string, unknown>;
-      if (u.kind === 'simple' && u.checked) {
-        const idx = parseInt(String(u.name), 10);
-        if (!isNaN(idx)) checkedSimple.add(idx);
-      }
+    if (now.note !== loadedNote) {
+      vscode.window.showErrorMessage(`The note of ${name} was changed in another program. Nothing was saved. Press Load to read it again.`);
+      return;
     }
-  }
-
-  const newNote = serializeNoteTags(currentTags);
-
-  // Find and update the entry
-  for (const entry of data) {
-    if (!entry || typeof entry !== 'object') continue;
-    const e = entry as Record<string, unknown>;
-    if (e.id === currentEntryId) {
-      e.note = newNote;
-      break;
+    if (vscode.workspace.textDocuments?.some(d => d.isDirty && path.relative(d.uri.fsPath, now.file) === '')) {
+      vscode.window.showErrorMessage(`${path.basename(now.file)} is open with unsaved changes. Save or close it first.`);
+      return;
     }
-  }
+    if (currentNote === loadedNote) {
+      vscode.window.showInformationMessage(`No changes in the note of ${name}.`);
+      return;
+    }
 
-  if (saveDataFile(currentDataDir, currentDataType, data)) {
-    vscode.window.showInformationMessage(
-      `Saved note tags for ${currentDataType} #${currentEntryId}.`
-    );
-  } else {
-    vscode.window.showErrorMessage('Failed to save data file.');
+    // Replace only this note: the file keeps the layout RPG Maker gave it.
+    const text = setJsonc(now.text, [now.index, 'note'], currentNote);
+    if ((parseJsonc(text) as { note?: string }[])[now.index].note !== currentNote) throw new Error('unexpected result');
+    fs.writeFileSync(now.file, text, 'utf-8');
+    loadedNote = currentNote;
+    updatePanel();
+    vscode.window.showInformationMessage(`Saved note tags for ${name}.`);
+  } catch (e) {
+    vscode.window.showErrorMessage(`Failed to save ${name}: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+/** Take over what was typed in the editor. */
+function applyChanges(tags: unknown, removed?: number): void {
+  const changes = (Array.isArray(tags) ? tags : []) as TagChange[];
+  currentNote = changeTags(currentNote, removed === undefined
+    ? changes
+    : [...changes.filter(c => c.idx !== removed), { idx: removed, removed: true }]);
 }
 
 function showNoteTagEditor(): void {
@@ -601,23 +496,20 @@ function showNoteTagEditor(): void {
         currentEntryId = 1;
         loadEntry();
         break;
-      case 'addTag': {
-        const kind = String(msg.kind) as ParsedTag['kind'];
-        const name = String(msg.name);
-        currentTags.push({ kind, name, value: '' });
+      case 'addTag':
+        applyChanges(msg.tags);
+        currentNote = addTag(currentNote, String(msg.kind) as TagKind, String(msg.name).replace(/[<>:/\r\n]/g, ''));
         updatePanel();
         break;
-      }
-      case 'removeTag': {
-        const idx = typeof msg.idx === 'number' ? msg.idx : -1;
-        if (idx >= 0 && idx < currentTags.length) {
-          currentTags.splice(idx, 1);
+      case 'removeTag':
+        if (typeof msg.idx === 'number') {
+          applyChanges(msg.tags, msg.idx);
           updatePanel();
         }
         break;
-      }
       case 'save':
-        saveEntry(msg.tags as unknown[]);
+        applyChanges(msg.tags);
+        saveEntry();
         break;
     }
   });

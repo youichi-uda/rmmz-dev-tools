@@ -38,6 +38,7 @@ export const messages: Record<string, string> = {
   'debugger.addedToExisting': 'Added RMMZ debug configurations to existing launch.json.',
   'debugger.created': 'Created launch.json with RMMZ debug configurations.',
   'debugger.restoredPort': 'RMMZ Dev Tools: Restored debug port in package.json (MZ editor had overwritten it).',
+  'debugger.unreadable': 'launch.json was not changed, because it cannot be read: {0}',
   'debugger.updated': 'Updated runtimeExecutable in launch.json.',
   'debugger.nwExeNotFound': 'NW.js executable not found in configured path: {0}. Expected {1}. Please select the correct RPG Maker MZ install folder.',
   'debugger.nwExeNotFoundSelected': 'NW.js executable not found in selected folder: {0}. Expected {1} inside the RPG Maker MZ install folder.',

@@ -308,8 +308,13 @@ function startWatching(): void {
     if (rel.startsWith('..')) return; // safety: file is outside ts/
     const jsPath = path.join(root, 'js', rel.replace(/\.ts$/, '.js'));
     const mapPath = jsPath + '.map';
-    try { if (fs.existsSync(jsPath)) fs.unlinkSync(jsPath); } catch { /* ignore */ }
-    try { if (fs.existsSync(mapPath)) fs.unlinkSync(mapPath); } catch { /* ignore */ }
+    // To the trash: the .js can be a plugin the user wrote, with the same name.
+    for (const file of [jsPath, mapPath]) {
+      if (fs.existsSync(file)) {
+        vscode.workspace.fs.delete(vscode.Uri.file(file), { useTrash: true })
+          .then(undefined, () => { /* no trash here: leave the file */ });
+      }
+    }
     onFileSaved();
   };
 

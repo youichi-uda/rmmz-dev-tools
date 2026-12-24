@@ -38,6 +38,7 @@ export const messages: Record<string, string> = {
   'debugger.addedToExisting': '既存のlaunch.jsonにRMMZデバッグ設定を追加しました。',
   'debugger.created': 'RMMZデバッグ設定付きのlaunch.jsonを作成しました。',
   'debugger.restoredPort': 'RMMZ Dev Tools: package.jsonのデバッグポートを復元しました（MZエディタによる上書きを検出）。',
+  'debugger.unreadable': 'launch.jsonを読み取れないため、変更していません: {0}',
   'debugger.updated': 'launch.jsonのruntimeExecutableを更新しました。',
   'debugger.nwExeNotFound': '設定されたパスにNW.js実行ファイルが見つかりません: {0}。{1} が必要です。正しいRPGツクールMZのインストールフォルダを選択してください。',
   'debugger.nwExeNotFoundSelected': '選択されたフォルダにNW.js実行ファイルが見つかりません: {0}。RPGツクールMZのインストールフォルダ内に {1} が必要です。',
